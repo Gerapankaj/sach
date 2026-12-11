@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sach food label scanner</title>
+<meta name="claude:search" content="A food label scanner for Indian packaged food. Scan a barcode, snap the back of the pack or type the label in, and get a health score out of 100, red front-of-pack warnings for high sugar, salt and saturated fat, a check of front-of-pack claims like multigrain or high protein, and a healthier pick from the same aisle. White page with red warning labels, in the style of a nutrition scanner app.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#141414,#f1f1f1);--mute:light-dark(#5d5d5d,#a9a9a9);--line:light-dark(#e3e3e3,#2a2a2a);--soft:light-dark(#f4f4f2,#181818);--red:#d7261e;--ex:#178a4c;--gd:#6aa52b;--po:#e8870e;--bd:#d7261e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{border-top:10px solid var(--red);padding-bottom:8px!important}
+h1{font-size:clamp(36px,6vw,52px);line-height:1.05;margin:0;font-weight:850;font-stretch:112%;letter-spacing:-.01em}
+h1 span{font-weight:500;font-stretch:100%;font-size:.42em;color:var(--mute);margin-left:.4em;letter-spacing:0}
+.lede{max-width:62ch;margin:10px 0 0;font-size:17px}
+.who{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;align-items:center}
+.who b{font-weight:600;margin-right:4px}
+button,.btn{font:inherit;color:inherit;background:var(--soft);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);align-items:start;padding-top:20px}
+@media(max-width:880px){main.grid{grid-template-columns:minmax(0,1fr)}}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.act{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px;min-height:116px;border-radius:14px;background:var(--ink);color:var(--bg);border:0;position:relative}
+.act svg{width:30px;height:30px}
+.act strong{font-size:16px;line-height:1.2}.act small{font-size:13px;opacity:.75;line-height:1.3}
+.act.alt{background:var(--soft);color:var(--ink);border:1.5px solid var(--line)}
+.act input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+@media(max-width:420px){.acts{grid-template-columns:minmax(0,1fr)}.act{min-height:0;flex-direction:row;align-items:center}.act small{display:none}}
+.row{display:flex;gap:8px;margin-top:14px}
+input,select,textarea{font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;width:100%}
+textarea{min-height:110px;resize:vertical}
+.row input{flex:1}
+#status{min-height:24px;margin:12px 0 0;color:var(--mute)}
+#status.err{color:var(--red)}
+h3{font-size:15px;margin:26px 0 10px;font-weight:700}
+.shelf{display:flex;flex-wrap:wrap;gap:8px}
+.shelf button{font-size:14px;min-height:40px;padding:6px 12px;display:flex;gap:8px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+details{margin-top:22px;border-top:1.5px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.form label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+.form .w{grid-column:1/-1}
+.form .ck{flex-direction:row;align-items:center;gap:10px}.form .ck input{width:22px;min-height:22px}
+.primary{background:var(--red);color:#fff;border-color:var(--red);font-weight:700}
+/* result */
+#out{border:1.5px solid var(--line);border-radius:18px;padding:clamp(16px,2.6vw,28px);background:var(--bg);box-shadow:0 1px 0 var(--line),0 20px 40px -30px rgba(0,0,0,.35)}
+.head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.ring{width:132px;height:132px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ring b{font-size:44px;font-weight:850;font-stretch:112%}
+.ring span{font-size:13px;color:var(--mute);margin-top:4px}
+.verdict{font-weight:800;font-size:18px}
+h2{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:2px 0 4px}
+.meta{color:var(--mute);font-size:14px;margin:0}
+.fop{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.oct{background:#111;color:#fff;clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px);padding:3px}
+.oct div{background:var(--red);clip-path:inherit;padding:9px 16px 8px;text-align:center;line-height:1.05}
+.oct strong{display:block;font-size:15px;font-weight:850;font-stretch:115%;text-transform:uppercase}
+.oct small{font-size:13px;opacity:.95}
+.calm{display:inline-flex;gap:8px;align-items:center;padding:8px 12px;border-radius:10px;background:var(--soft);font-size:14px}
+.claims{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.claims li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:12px;background:var(--soft)}
+.claims li.bad{background:light-dark(#fdecea,#2a1210)}
+.claims i{font-style:normal;font-weight:900;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px}
+.claims b{display:block}
+.nut{display:grid;gap:9px}
+.nr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.nr .bar{height:12px;background:var(--soft);border-radius:6px;position:relative;overflow:hidden}
+.nr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.nr .bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:66%}
+.nr span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ings{display:flex;flex-wrap:wrap;gap:6px}
+.ings span{font-size:14px;padding:4px 10px;border-radius:8px;background:var(--soft);border:1.5px solid transparent}
+.ings .s{border-color:var(--po)}.ings .f{border-color:var(--red)}.ings .r{text-decoration:underline wavy var(--red);text-underline-offset:4px}
+.adds{display:grid;gap:6px}
+.adds div{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;align-items:baseline;font-size:15px}
+.adds small{color:var(--mute);display:block;font-size:13px}
+.parts{display:grid;gap:8px}
+.parts .nr{grid-template-columns:8em minmax(0,1fr) 4em}
+.swap{margin-top:24px;border-radius:14px;background:var(--ink);color:var(--bg);padding:16px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}
+.swap .mini{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:850;font-size:20px;color:#fff}
+.swap button{background:var(--bg);color:var(--ink);border:0;font-weight:700}
+.swap p{margin:2px 0 0;font-size:14px;opacity:.8}
+@media(max-width:480px){.head{grid-template-columns:minmax(0,1fr)}.ring{width:116px;height:116px}.swap{grid-template-columns:auto minmax(0,1fr)}.swap button{grid-column:1/-1}.nr{grid-template-columns:6.5em minmax(0,1fr) 5em}}
+.tag{font-size:13px;color:var(--mute);margin:14px 0 0}
+/* how */
+.how{background:var(--soft);margin-top:40px;border-top:1.5px solid var(--line)}
+.how h2{font-size:clamp(28px,4vw,40px);font-stretch:112%;font-weight:850}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:20px}
+@media(max-width:880px){.cols{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:56px;font-weight:850;font-stretch:112%;line-height:1;color:var(--red)}
+.how p,.how li{font-size:15px}
+.how ul{padding-left:18px;margin:8px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-weight:700}
+footer{font-size:13px;color:var(--mute)}
+footer a{color:inherit}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+[hidden]{display:none!important}
+</style></head><body>
+
+<header class="band"><div class="wrap">
+<h1>Sach <span>what the back of the pack really says</span></h1>
+<p class="lede">Scan the barcode or snap the back of the pack. Get a score out of 100, the red warning labels India's packs don't carry yet, a check of the front-of-pack claims, and a better pick from the same aisle.</p>
+<div class="who" role="group" aria-label="Reading for"><b>Reading for</b>
+<button class="chip" data-p="all" aria-pressed="true">Everyone</button>
+<button class="chip" data-p="kid" aria-pressed="false">My child</button>
+<button class="chip" data-p="dia" aria-pressed="false">Diabetes</button>
+<button class="chip" data-p="gym" aria-pressed="false">Gym</button>
+<button class="chip" data-p="bp" aria-pressed="false">BP and heart</button>
+</div>
+</div></header>
+
+<main class="band grid wrap">
+<section aria-label="Scan">
+<div class="acts">
+<label class="act" for="snap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.6"/><path d="M8 6l1.6-2.4h4.8L16 6"/></svg><strong>Snap the label</strong><small>Back of pack, plus front if you like</small><input id="snap" type="file" accept="image/*" capture="environment" multiple></label>
+<label class="act alt" for="barimg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5v14M7 5v14M10 5v14M14 5v14M16.5 5v14M20 5v14"/></svg><strong>Scan barcode</strong><small>Photo of the barcode</small><input id="barimg" type="file" accept="image/*" capture="environment"></label>
+<button class="act alt" id="typeit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg><strong>Type it in</strong><small>Copy the nutrition table</small></button>
+</div>
+<form class="row" id="barform"><input id="code" inputmode="numeric" placeholder="Or type the barcode, e.g. 890…" aria-label="Barcode number"><button>Look up</button></form>
+<p id="status" role="status"></p>
+
+<h3>Try the sample shelf</h3>
+<div class="shelf" id="shelf"></div>
+<p class="note">Sample products are typical Indian pack profiles built for this demo, not specific brands.</p>
+<div id="recentbox" hidden><h3>Your recent scans</h3><div class="shelf" id="recent"></div></div>
+
+<details id="det"><summary>Label details: check or edit anything</summary>
+<form class="form" id="f">
+<label class="w">Product name<input id="f-name" required></label>
+<label>Aisle<select id="f-cat"></select></label>
+<label class="ck"><input type="checkbox" id="f-drink"> Liquid, per 100 ml</label>
+<label>Energy, kcal<input id="f-kcal" inputmode="decimal"></label>
+<label>Total sugars, g<input id="f-sugar" inputmode="decimal"></label>
+<label>Saturated fat, g<input id="f-sat" inputmode="decimal"></label>
+<label>Trans fat, g<input id="f-trans" inputmode="decimal"></label>
+<label>Sodium, mg<input id="f-na" inputmode="decimal"></label>
+<label>Dietary fibre, g<input id="f-fibre" inputmode="decimal"></label>
+<label>Protein, g<input id="f-protein" inputmode="decimal"></label>
+<label>Serving size, g or ml<input id="f-serv" inputmode="decimal"></label>
+<label class="w">Ingredients, as printed<textarea id="f-ing"></textarea></label>
+<label class="w">Front-of-pack claims<input id="f-claims" placeholder="multigrain, high protein, no added sugar…"></label>
+<button class="primary w">Score it</button>
+</form>
+<p class="note">Numbers are per 100 g, or per 100 ml for drinks. If the label gives salt instead of sodium, sodium mg = salt g × 400.</p>
+</details>
+</section>
+
+<section id="out" aria-live="polite"></section>
+</main>
+
+<section class="band how"><div class="wrap">
+<h2>How the score works</h2>
+<div class="cols">
+<div><div class="big">60</div><p><b>Nutrition.</b> Points against energy, sugar, saturated and trans fat and salt; points for fibre and protein. Adapted from the Nutri-Score algorithm used on packs across Europe.</p>
+<div class="big">30</div><p><b>Additives.</b> Each INS number is rated by current evidence. A moderate-risk additive costs 8, a low-risk one 3. A high-risk additive costs 15 and caps the whole score at 49.</p>
+<div class="big">10</div><p><b>Ingredients.</b> Loses points when maida or sugar comes first, for palm oil, for hydrogenated fat or vanaspati, and when sugar hides under three or more names.</p></div>
+<div><h3>Red warning labels</h3><p>FSSAI has not notified the final front-of-pack format yet, so Sach uses the widely used UK “high” cut-offs per 100 g or 100 ml.</p>
+<div class="scroll"><table><thead><tr><th>Nutrient</th><th>Food</th><th>Drink</th></tr></thead><tbody>
+<tr><td>Sugar</td><td>over 22.5 g</td><td>over 11.25 g</td></tr>
+<tr><td>Saturated fat</td><td>over 5 g</td><td>over 2.5 g</td></tr>
+<tr><td>Salt (sodium)</td><td>over 1.5 g (600 mg)</td><td>over 0.75 g (300 mg)</td></tr>
+<tr><td>Trans fat</td><td colspan="2">any hydrogenated fat, or over 0.2 g</td></tr>
+</tbody></table></div>
+<p>Score bands: 75 and up excellent, 50 to 74 good, 25 to 49 poor, under 25 bad.</p></div>
+<div><h3>Claim checks</h3><ul>
+<li>“Multigrain”, “atta”, “whole grain” when maida is the first ingredient, and how much grain there really is.</li>
+<li>“High protein” below FSSAI's bar of 20% of calories from protein.</li>
+<li>“No added sugar” with liquid glucose, maltodextrin, jaggery or juice concentrate.</li>
+<li>“Healthy”, “nutritious” or “for growth” on a pack with red labels.</li>
+<li>“Zero trans fat” with hydrogenated fat, “real fruit” at low fruit %, “natural” with synthetic colours.</li></ul>
+<h3>Independent</h3><p>The score is the same for every brand. No ads, no money from food companies; a premium plan pays the bills.</p></div>
+</div>
+<footer><p>Not medical advice. For diabetes or heart conditions, follow your doctor or dietitian. Barcode lookups use the open, crowd-built <a href="https://in.openfoodfacts.org">Open Food Facts</a> database where the app can reach it; label photos are read by Claude, so check the numbers it fills in.</p></footer>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r1=x=>Math.round(x*10)/10;
+const CATS={biscuit:'Biscuits and cookies',malt:'Health and malt drinks',drink:'Juices and soft drinks',bar:'Protein and snack bars',ghee:'Ghee and cooking fats',noodles:'Instant noodles',snack:'Chips and namkeen',cereal:'Breakfast cereals',dairy:'Dairy',other:'Other'};
+
+const DEMO=[
+{id:'d1',name:'Multigrain cream biscuit',cat:'biscuit',n:{kcal:490,sugar:30,sat:11,trans:0.1,na:320,fibre:3,protein:7},serv:30,ing:'Refined wheat flour (maida), sugar, palm oil, multigrain flour (6%: oats, ragi, jowar, bajra, barley), invert sugar syrup, liquid glucose, cocoa solids, raising agents (INS 503(ii), INS 500(ii)), iodised salt, emulsifiers (INS 322, INS 471), artificial flavouring substances (vanilla), colour (INS 150d)',claims:'Multigrain, goodness of 5 grains'},
+{id:'d2',name:'Glucose biscuit',cat:'biscuit',n:{kcal:455,sugar:25,sat:9,trans:0.1,na:300,fibre:1.5,protein:7},serv:28,ing:'Wheat flour (maida), sugar, palm oil, invert sugar syrup, milk solids, iodised salt, raising agents (INS 503(ii), INS 500(ii)), emulsifiers (INS 322, INS 471), dough conditioner (INS 223)',claims:'Energy'},
+{id:'d3',name:'Ragi oats cookie, no maida',cat:'biscuit',n:{kcal:450,sugar:15,sat:4,trans:0,na:200,fibre:8,protein:9},serv:30,ing:'Ragi flour (35%), rolled oats (25%), whole wheat flour (atta), jaggery (14%), cold pressed groundnut oil, butter, raising agent (INS 500(ii)), salt, cardamom',claims:'No maida, millet'},
+{id:'d4',name:'Health malt drink powder',cat:'malt',n:{kcal:390,sugar:48,sat:1.5,trans:0,na:230,fibre:2,protein:7},serv:20,ing:'Cereal extract (malted barley, wheat) (42%), sugar, cocoa solids, milk solids, liquid glucose, maltodextrin, minerals, emulsifier (INS 471), colour (INS 150c), salt, vitamins, artificial flavouring substances (chocolate)',claims:'Healthy, for growth, nutritious'},
+{id:'d5',name:'Sprouted ragi malt, unsweetened',cat:'malt',n:{kcal:340,sugar:1.5,sat:0.3,trans:0,na:10,fibre:11,protein:7},serv:20,ing:'Sprouted ragi (finger millet) flour (100%)',claims:'No added sugar'},
+{id:'d6',name:'Mango fruit drink',cat:'drink',drink:true,n:{kcal:60,sugar:14,sat:0,trans:0,na:20,fibre:0,protein:0},serv:200,ing:'Water, sugar, mango pulp (13.5%), acidity regulator (INS 330), stabiliser (INS 466), colour (INS 110), preservative (INS 211)',claims:'Made with real fruit'},
+{id:'d7',name:'Plain chaas (buttermilk)',cat:'drink',drink:true,n:{kcal:20,sugar:2.5,sat:0.5,trans:0,na:180,fibre:0,protein:1.5},serv:200,ing:'Toned milk curd, water, salt, cumin, ginger, curry leaves',claims:'Natural'},
+{id:'d8',name:'Chocolate protein bar',cat:'bar',n:{kcal:400,sugar:18,sat:7,trans:0.3,na:250,fibre:5,protein:20},serv:60,ing:'Protein blend (soy protein isolate, whey protein concentrate), compound chocolate (sugar, hydrogenated vegetable fat, cocoa solids), liquid glucose, maltitol (INS 965), roasted peanuts, humectant (INS 422), emulsifier (INS 322), sweetener (INS 955), salt',claims:'High protein, no added sugar'},
+{id:'d9',name:'Date and nut protein bar',cat:'bar',n:{kcal:390,sugar:22,sat:4,trans:0,na:90,fibre:6,protein:22},serv:60,ing:'Dates (35%), whey protein isolate (22%), almonds, cashews, cocoa powder, sea salt',claims:'High protein, no added sugar'},
+{id:'d10',name:'Pure cow ghee',cat:'ghee',n:{kcal:897,sugar:0,sat:60,trans:0,na:0,fibre:0,protein:0},serv:5,ing:'Milk fat (cow ghee)',claims:'Pure'},
+{id:'d11',name:'Ghee-taste vegetable fat',cat:'ghee',n:{kcal:890,sugar:0,sat:48,trans:3,na:0,fibre:0,protein:0},serv:5,ing:'Hydrogenated vegetable oil, palm oil, cow ghee (10%), added flavour (natural and nature identical flavouring substances), colour (INS 160a(ii)), antioxidant (INS 319)',claims:'Desi taste, pure'},
+{id:'d12',name:'Masala instant noodles',cat:'noodles',n:{kcal:430,sugar:3,sat:8,trans:0.1,na:1150,fibre:2,protein:9},serv:70,ing:'Noodles: refined wheat flour (maida), palm oil, iodised salt, wheat gluten, thickener (INS 508), acidity regulators (INS 501(i), INS 500(i)), humectant (INS 451(i)). Tastemaker: mixed spices, sugar, salt, hydrolysed groundnut protein, flavour enhancer (INS 635), maltodextrin, starch',claims:'Made with real vegetables'},
+{id:'d13',name:'Whole wheat noodles, not fried',cat:'noodles',n:{kcal:350,sugar:2,sat:1,trans:0,na:700,fibre:7,protein:11},serv:70,ing:'Whole wheat flour (atta) (80%), wheat gluten, salt, rice bran oil, tastemaker (dried vegetables, spices, salt, onion powder)',claims:'Atta, not fried'},
+{id:'d14',name:'Masala potato chips',cat:'snack',n:{kcal:540,sugar:3,sat:12,trans:0.1,na:800,fibre:3,protein:6},serv:30,ing:'Potato, edible vegetable oil (palmolein), seasoning (salt, sugar, spices and condiments, onion powder, maltodextrin, flavour enhancers (INS 627, INS 631), acidity regulator (INS 330))',claims:''},
+{id:'d15',name:'Roasted makhana, lightly salted',cat:'snack',n:{kcal:400,sugar:0.5,sat:1.5,trans:0,na:400,fibre:8,protein:9},serv:30,ing:'Fox nuts (makhana) (90%), rice bran oil, Himalayan pink salt, black pepper',claims:'Roasted, not fried'},
+{id:'d16',name:'Chocolate cereal with whole grain',cat:'cereal',n:{kcal:390,sugar:30,sat:2,trans:0,na:250,fibre:5,protein:8},serv:30,ing:'Wheat flour, sugar, whole wheat flour (20%), cocoa solids (5%), maltodextrin, liquid glucose, iodised salt, minerals, emulsifier (INS 322), vitamins, artificial flavouring substances',claims:'Whole grain, fortified with vitamins'},
+{id:'d17',name:'Rolled oats',cat:'cereal',n:{kcal:380,sugar:1,sat:1.3,trans:0,na:5,fibre:10,protein:13},serv:40,ing:'Rolled oats (100%)',claims:'Whole grain, high fibre'},
+{id:'d18',name:'Flavoured yoghurt, strawberry',cat:'dairy',n:{kcal:110,sugar:14,sat:2,trans:0,na:50,fibre:0,protein:3},serv:100,ing:'Toned milk, sugar, strawberry preparation (5%) (strawberry, sugar, thickener (INS 1442), colour (INS 129)), milk solids, stabiliser (INS 407), active cultures',claims:'Real fruit'},
+{id:'d19',name:'Plain dahi (curd)',cat:'dairy',n:{kcal:60,sugar:4,sat:2,trans:0,na:45,fibre:0,protein:3.5},serv:100,ing:'Toned milk, active lactic cultures',claims:''}
+];
+
+// INS additives: [name, risk 0 none,1 low,2 moderate,3 high, note]
+const ADD={'100':['Curcumin',0],'102':['Tartrazine',2,'Synthetic azo dye; linked to hyperactivity in some children'],'104':['Quinoline yellow',2,'Synthetic dye; EU requires a child-activity warning'],'110':['Sunset yellow',2,'Synthetic azo dye; EU requires a child-activity warning'],'122':['Carmoisine',2,'Synthetic azo dye; EU requires a child-activity warning'],'124':['Ponceau 4R',2,'Synthetic azo dye; EU requires a child-activity warning'],'129':['Allura red',2,'Synthetic azo dye; EU requires a child-activity warning'],'133':['Brilliant blue',1,'Synthetic dye'],'150a':['Plain caramel',0],'150b':['Caustic sulphite caramel',1],'150c':['Ammonia caramel',1,'Can contain 4-MEI'],'150d':['Sulphite ammonia caramel',2,'Can contain 4-MEI, a possible carcinogen'],'160a':['Carotenes',0],'160c':['Paprika extract',0],'171':['Titanium dioxide',3,'Banned as a food additive in the EU since 2022'],'202':['Potassium sorbate',1],'211':['Sodium benzoate',2,'Can form benzene with vitamin C; hyperactivity link with azo dyes'],'220':['Sulphur dioxide',2,'Can trigger asthma'],'223':['Sodium metabisulphite',2,'Sulphite; can trigger asthma'],'250':['Sodium nitrite',3,'Forms nitrosamines; linked to colorectal cancer'],'300':['Ascorbic acid',0],'319':['TBHQ',2,'Synthetic antioxidant; high doses harmful in animal studies'],'320':['BHA',3,'Possible human carcinogen (IARC 2B)'],'321':['BHT',2,'Possible endocrine effects'],'322':['Lecithin',0],'330':['Citric acid',0],'296':['Malic acid',0],'339':['Sodium phosphates',1,'Adds phosphate'],'341':['Calcium phosphates',1,'Adds phosphate'],'407':['Carrageenan',2,'Gut inflammation in animal studies'],'412':['Guar gum',0],'415':['Xanthan gum',0],'422':['Glycerol',0],'433':['Polysorbate 80',2,'Disturbs gut bacteria in studies'],'450':['Diphosphates',1,'Adds phosphate'],'451':['Triphosphates',1,'Adds phosphate'],'452':['Polyphosphates',2,'High phosphate intake'],'466':['Carboxymethyl cellulose',2,'Disturbed gut bacteria in a human trial'],'471':['Mono- and diglycerides',1,'Can carry trans fats'],'481':['Sodium stearoyl lactylate',1],'500':['Sodium bicarbonate',0],'501':['Potassium carbonate',0],'503':['Ammonium carbonate',0],'508':['Potassium chloride',0],'621':['Monosodium glutamate',1,'Adds sodium'],'627':['Disodium guanylate',1,'Adds sodium'],'631':['Disodium inosinate',1,'Adds sodium'],'635':['Disodium ribonucleotides',1,'Adds sodium'],'950':['Acesulfame K',2,'Artificial sweetener; long-term effects debated'],'951':['Aspartame',2,'Possibly carcinogenic (IARC 2B, 2023)'],'955':['Sucralose',2,'Artificial sweetener; may affect gut bacteria and glucose response'],'960':['Steviol glycosides',0],'965':['Maltitol',1,'Sugar alcohol; raises blood sugar a little, laxative in excess'],'967':['Xylitol',1,'Sugar alcohol'],'1100':['Amylases',0],'1422':['Acetylated distarch adipate',1,'Modified starch'],'1442':['Hydroxypropyl distarch phosphate',1,'Modified starch']};
+const AZO=['102','104','110','122','124','129'], SWEET=['950','951','955','965','967','960'];
+const SUG=/\b(sugar|invert|liquid glucose|glucose|dextrose|maltodextrin|malt extract|jaggery|gur|honey|corn syrup|fructose|sucrose|molasses|maltose|condensed milk|fruit juice concentrate|date syrup|cane)\b/i;
+const REF=/maida|refined (wheat )?flour|^wheat flour/i, BADFAT=/hydrogenated|vanaspati|shortening|interesteri[sz]ed|bakery fat/i, PALM=/palm|palmolein/i;
+
+const PNOTE={all:'Everyone',kid:'My child',dia:'Diabetes',gym:'Gym',bp:'BP and heart'};
+let persona='all', cur=null;
+try{persona=localStorage.getItem('sach.p')||'all'}catch(e){}
+
+function splitIng(t){const out=[];let d=0,s='';for(const ch of String(t||'')){if(ch==='('||ch==='[')d++;if(ch===')'||ch===']')d=Math.max(0,d-1);if((ch===','||ch===';'||ch==='.')&&d===0){if(s.trim())out.push(s.trim());s=''}else s+=ch}if(s.trim())out.push(s.trim());return out.map(x=>x.replace(/^(noodles|tastemaker|seasoning)\s*:\s*/i,'')).filter(Boolean)}
+
+function findAdds(t){
+  const found=new Map(), txt=String(t||'');
+  const re=/\b(\d{3,4})([a-d])?\b/gi;let m;
+  while((m=re.exec(txt))){
+    const num=+m[1];if(num<100||num>1599)continue;
+    const after=txt.slice(m.index+m[0].length,m.index+m[0].length+3);
+    if(/^\s?(%|g|mg|kcal|ml)/i.test(after))continue;
+    const before=txt.slice(Math.max(0,m.index-60),m.index);
+    if(!/(INS|E)\s*-?\s*$|emulsif|stabili|preserv|colou?r|acidity|raising|enhancer|sweeten|antioxid|humect|thicken|agent|conditioner|INS\s*\d/i.test(before))continue;
+    const letter=(m[2]||'').toLowerCase(), key=ADD[m[1]+letter]?m[1]+letter:m[1];
+    found.set(key,ADD[key]||['INS '+key,1,'Not yet rated in this demo']);
+  }
+  return [...found].map(([k,v])=>({code:k,name:v[0],risk:v[1],note:v[2]||''}));
+}
+
+function analyse(p){
+  const n=p.n,d=!!p.drink,items=splitIng(p.ing),low=String(p.ing||'').toLowerCase();
+  const adds=findAdds(p.ing);
+  const sugars=items.filter(i=>SUG.test(i)&&!/sugar[- ]free|no added/i.test(i));
+  const sugarNames=[...new Set(items.flatMap(i=>{const out=[];const g=new RegExp(SUG.source,'gi');let m;while((m=g.exec(i)))out.push(m[1].toLowerCase());return out}))];
+  const first=items[0]||'', refinedFirst=REF.test(first)&&!/whole|atta/i.test(first), sugarFirst=/^sugar/i.test(first);
+  const badfat=BADFAT.test(low), palm=PALM.test(low);
+  // nutrition
+  const kj=(n.kcal||0)*4.184, salt=(n.na||0)*2.5/1000;
+  let neg=d?Math.min(10,Math.floor(kj/30))+Math.min(10,Math.floor((n.sugar||0)/1.5)):Math.min(10,Math.floor(kj/335))+Math.min(15,Math.floor((n.sugar||0)/3.4));
+  neg+=Math.min(10,Math.floor(n.sat||0))+Math.min(20,Math.floor(salt/0.2))+Math.min(10,Math.floor((n.trans||0)/0.2));
+  const fib=(n.fibre||0)>=3?Math.min(5,Math.floor(((n.fibre||0)-3)/1.1)+1):0, pro=Math.min(7,Math.floor((n.protein||0)/2.4));
+  const N=neg-fib-(neg>=11?0:pro);
+  const nut=Math.round(60*Math.max(0,Math.min(1,d?(15-N)/15:(28-N)/33)));
+  // additives
+  let ad=30,high=false;for(const a of adds){if(a.risk===3){ad-=15;high=true}else if(a.risk===2)ad-=8;else if(a.risk===1)ad-=3}ad=Math.max(0,ad);
+  // ingredients
+  let ig=10;if(refinedFirst||sugarFirst)ig-=4;if(palm)ig-=3;if(badfat||(n.trans||0)>0.2)ig-=5;if(sugarNames.length>=3)ig-=3;ig=Math.max(0,ig);
+  let score=nut+ad+ig;if(high)score=Math.min(49,score);
+  // red labels
+  const T=d?{sugar:11.25,sat:2.5,na:300}:{sugar:22.5,sat:5,na:600}, u=d?'100 ml':'100 g';
+  const warn=[];
+  if((n.sugar||0)>T.sugar)warn.push(['High sugar',r1(n.sugar)+' g / '+u]);
+  if((n.sat||0)>T.sat)warn.push(['High sat fat',r1(n.sat)+' g / '+u]);
+  if((n.na||0)>T.na)warn.push(['High salt',Math.round(n.na)+' mg sodium']);
+  if(badfat||(n.trans||0)>0.2)warn.push(['Trans fat',(n.trans?r1(n.trans)+' g / '+u:'hydrogenated fat')]);
+  return {items,adds,sugars,sugarNames,first,refinedFirst,sugarFirst,badfat,palm,nut,ad,ig,score,high,warn,T,u};
+}
+
+function claimCheck(p,a){
+  const c=String(p.claims||'').toLowerCase(),n=p.n,out=[];
+  const pct=it=>{const m=it&&it.match(/(\d+(?:\.\d+)?)\s*%/);return m?+m[1]:null};
+  if(/multi ?grain|whole ?grain|whole wheat|atta|millet|ragi|oats|grains/.test(c)){
+    const g=a.items.find(i=>/multi ?grain|whole|atta|millet|ragi|oat|jowar|bajra/i.test(i)), gp=pct(g);
+    if(a.refinedFirst)out.push([1,'Grain claim, maida first','The front talks up grains, but the first ingredient is '+a.first.replace(/\s*\(.*$/,'')+'.'+(gp!=null?' The grain part is only '+gp+'% of the pack.':'')]);
+    else out.push([0,'Grain claim holds','First ingredient: '+a.first.replace(/\s*\(.*$/,'')+(gp!=null?' ('+gp+'%).':'.')]);
+  }
+  if(/high protein|protein rich|rich in protein|\bprotein\b/.test(c)&&n.kcal){
+    const e=Math.round(n.protein*4/n.kcal*100);
+    out.push(e>=20?[0,'Protein claim holds',e+'% of calories come from protein. FSSAI asks for 20% to say “high protein”.']:[1,'Not high protein',e+'% of calories come from protein. FSSAI asks for at least 20% to say “high protein”.']);
+  }
+  if(/no added sugar|sugar[- ]free|zero sugar|no sugar/.test(c)){
+
+    if(a.sugars.length)out.push([1,'Sugar under other names','Says no added sugar, but lists '+a.sugarNames.join(', ')+'.']);
+    else out.push([0,'No added sugar holds','No sugar or syrup in the ingredient list.'+(n.sugar>10?' Still '+r1(n.sugar)+' g natural sugar per '+a.u+'.':'')]);
+    const sw=a.adds.filter(x=>SWEET.includes(x.code));if(sw.length)out.push([1,'Sweetened another way','Contains '+sw.map(x=>x.name).join(', ')+'.']);
+  }
+  if(/health|nutritious|goodness|growth|wholesome|energy|immunity|fortified/.test(c)){
+    if(a.warn.length)out.push([1,'Health claim, red labels','Marketed as “'+p.claims+'”, yet carries '+a.warn.length+' red warning'+(a.warn.length>1?'s':'')+'.']);
+    else out.push([0,'Health claim','No red warning labels on this one.']);
+  }
+  if(/real fruit|fruit/.test(c)){const f=a.items.find(i=>/fruit|pulp|mango|strawberry|orange|apple/i.test(i)),fp=pct(f);
+    out.push(fp!=null&&fp<25?[1,'Not much fruit','Fruit is '+fp+'% of the pack; sugar is '+r1(n.sugar)+' g per '+a.u+'.']:[0,'Fruit claim','Fruit content: '+(fp!=null?fp+'%':'not stated')+'.'])}
+  if(/no maida/.test(c))out.push(a.items.some(i=>REF.test(i)&&!/whole|atta/i.test(i))?[1,'Contains maida','Refined flour is in the list.']:[0,'No maida holds','No refined flour in the list.']);
+  if(/trans/.test(c)&&a.badfat)out.push([1,'Hydrogenated fat inside','“Zero trans” can legally mean under 0.2 g per serving.']);
+  if(/natural/.test(c)){const syn=a.adds.filter(x=>AZO.includes(x.code)||/^1(29|33|50d)$/.test(x.code));if(syn.length||/artificial/i.test(p.ing))out.push([1,'Not so natural','Contains '+(syn.length?syn.map(x=>x.name).join(', '):'artificial flavouring')+'.'])}
+  if(/pure/.test(c)&&a.items.length>1)out.push([1,'Not pure','Lists '+a.items.length+' ingredients, starting with '+a.first.replace(/\s*\(.*$/,'')+'.']);
+  if(/not fried|roasted|baked/.test(c))out.push(a.palm?[1,'Not fried, still palm oil','Uses palm oil.']:[0,'Not fried','No palm oil or frying fat listed.']);
+  return out;
+}
+
+function personaNotes(p,a){
+  const n=p.n,s=+p.serv||0,sv=s?s+(p.drink?' ml':' g'):'100 '+(p.drink?'ml':'g'),k=s?s/100:1,out=[];
+  const sug=r1(n.sugar*k),tsp=r1(n.sugar*k/4);
+  if(persona==='dia'||persona==='all'){
+    out.push(['Sugar per serving',sug+' g in '+sv+', about '+tsp+' teaspoons.']);
+    if(persona==='dia'){
+      const fast=a.sugarNames.filter(x=>/maltodextrin|glucose|dextrose|malt/.test(x));
+      if(fast.length)out.push(['Fast sugars',fast.join(', ')+' raise blood sugar faster than table sugar.']);
+      if(a.refinedFirst)out.push(['Refined flour first','Maida behaves much like sugar in the blood.']);
+      out.push(['Fibre',r1(n.fibre||0)+' g per 100'+(p.drink?' ml':' g')+(n.fibre>=6?', high: slows the rise.':', low.')]);
+    }
+  }
+  if(persona==='kid'){
+    const azo=a.adds.filter(x=>AZO.includes(x.code));
+    if(azo.length)out.push(['Colours to avoid',azo.map(x=>x.name).join(', ')+'. In the EU, packs with these must warn they may affect children\'s activity and attention.']);
+    const sw=a.adds.filter(x=>SWEET.includes(x.code)&&x.code!=='960');if(sw.length)out.push(['Sweeteners',sw.map(x=>x.name).join(', ')+' are not advised for young children.']);
+    out.push(['Sugar per serving',sug+' g in '+sv+'. WHO advises keeping free sugars ideally under 25 g a day, less for small children.']);
+    if(a.high)out.push(['High-risk additive','Best kept off a child\'s plate.']);
+  }
+  if(persona==='gym'){
+    const per100kcal=n.kcal?r1(n.protein/n.kcal*100):0;
+    out.push(['Protein',r1(n.protein*k)+' g per '+sv+', '+per100kcal+' g per 100 kcal'+(per100kcal>=5?', high protein':', low for a protein food')+'.']);
+    out.push(['Calories',Math.round(n.kcal*k)+' kcal per '+sv+'.']);
+    if(a.adds.some(x=>['965','967'].includes(x.code)))out.push(['Sugar alcohols','Maltitol still counts as carbs and can upset the stomach.']);
+    if(a.badfat)out.push(['Hydrogenated fat','Trans fat works against heart health whatever your training.']);
+  }
+  if(persona==='bp'||persona==='all'){
+    out.push(['Sodium per serving',Math.round(n.na*k)+' mg in '+sv+', '+Math.round(n.na*k/20)+'% of the WHO limit of 2,000 mg a day.']);
+    if(persona==='bp'){out.push(['Saturated fat',r1(n.sat*k)+' g per '+sv+'.']);if(a.badfat)out.push(['Trans fat','Hydrogenated fat raises bad cholesterol. Avoid.']);
+      const msg=a.adds.filter(x=>/sodium|glutam|guanyl|inosin|ribonuc/i.test(x.name));if(msg.length)out.push(['Hidden sodium',msg.map(x=>x.name).join(', ')+' add sodium too.'])}
+  }
+  if(p.cat==='ghee')out.push(['Fats are judged by the spoon',r1(n.sat)+' g saturated fat per 100 g. Pure ghee in 1 to 2 teaspoons a day fits most diets; ghee-taste vegetable fat does not.']);
+  return out;
+}
+
+const band=s=>s>=75?['Excellent','var(--ex)']:s>=50?['Good','var(--gd)']:s>=25?['Poor','var(--po)']:['Bad','var(--bd)'];
+const rc=r=>['var(--ex)','var(--gd)','var(--po)','var(--bd)'][r];
+
+function swapFor(p,a){
+  const c=DEMO.filter(x=>x.cat===p.cat&&x.name!==p.name).map(x=>({x,s:analyse(x).score})).filter(o=>o.s>=a.score+10).sort((m,n)=>n.s-m.s);
+  return c[0]||null;
+}
+
+function render(p){
+  cur=p;const a=analyse(p),[lab,col]=band(a.score),cc=claimCheck(p,a),pn=personaNotes(p,a),sw=swapFor(p,a),n=p.n;
+  const C=2*Math.PI*54,off=C*(1-a.score/100);
+  const nrows=[['Energy',n.kcal,800,'kcal',null],['Sugar',n.sugar,a.T.sugar,'g',1],['Saturated fat',n.sat,a.T.sat,'g',1],['Sodium',n.na,a.T.na,'mg',1],['Fibre',n.fibre,6,'g',0],['Protein',n.protein,20,'g',0]];
+  const rowHTML=([l,v,t,unit,bad])=>{v=+v||0;const w=bad==null?Math.min(100,v/t*100):Math.min(100,v/t*66);const over=bad===1&&v>t;const c=bad===0?'var(--ex)':over?'var(--red)':bad==null?'var(--mute)':'var(--po)';
+    return `<div class="nr"><span>${l}</span><span class="bar"><i style="width:${w}%;background:${c}"></i>${bad===1?'<u></u>':''}</span><span${over?' style="color:var(--red);font-weight:700"':''}>${esc(r1(v))} ${unit}</span></div>`};
+  const ingHTML=a.items.map(i=>{const cl=SUG.test(i)?'s':(BADFAT.test(i)||PALM.test(i))?'f':(REF.test(i)&&!/whole|atta/i.test(i))?'r':'';return `<span class="${cl}">${esc(i)}</span>`}).join('');
+  $('#out').innerHTML=`
+  <div class="head"><div class="ring" role="img" aria-label="Score ${a.score} out of 100, ${lab}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="var(--soft)" stroke-width="12"/><circle cx="60" cy="60" r="54" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg><div><b>${a.score}</b><span>out of 100</span></div></div>
+  <div><div class="verdict" style="color:${col}">${lab}</div><h2>${esc(p.name)}</h2><p class="meta">${esc(CATS[p.cat]||'Other')} · per ${a.u}${p.src?' · '+esc(p.src):''}</p></div></div>
+  <div class="fop" aria-label="Warning labels">${a.warn.length?a.warn.map(w=>`<div class="oct"><div><strong>${w[0]}</strong><small>${esc(w[1])}</small></div></div>`).join(''):'<span class="calm"><span class="dot" style="background:var(--ex)"></span>No red warning labels</span>'}</div>
+  ${sw?`<div class="swap"><div class="mini" style="background:${band(sw.s)[1]}">${sw.s}</div><div><b>Better pick in this aisle: ${esc(sw.x.name)}</b><p>${swapWhy(p,sw.x)}</p></div><button data-demo="${sw.x.id}">See it</button></div>`:''}
+  <h3>Front says, back says</h3>${cc.length?`<ul class="claims">${cc.map(([b,t,x])=>`<li class="${b?'bad':''}"><i style="background:${b?'var(--red)':'var(--ex)'}">${b?'!':'✓'}</i><div><b>${esc(t)}</b>${esc(x)}</div></li>`).join('')}</ul>`:'<p class="note">No front-of-pack claims entered. Add them under label details to have them checked.</p>'}
+  <h3>Reading for: ${PNOTE[persona]}</h3><ul class="claims">${pn.map(([t,x])=>`<li><i style="background:var(--ink);color:var(--bg)">i</i><div><b>${esc(t)}</b>${esc(x)}</div></li>`).join('')}</ul>
+  <h3>Per ${a.u}</h3><div class="nut">${nrows.map(rowHTML).join('')}</div><p class="note">The black tick marks the red-label cut-off.</p>
+  <h3>Ingredients, in order (${a.items.length})</h3><div class="ings">${ingHTML||'<span>Not entered</span>'}</div>
+  <p class="note">Orange outline: sugar${a.sugarNames.length?' ('+a.sugarNames.length+' name'+(a.sugarNames.length>1?'s':'')+')':''}. Red outline: palm or hydrogenated fat. Wavy line: refined flour.</p>
+  <h3>Additives (${a.adds.length})</h3><div class="adds">${a.adds.length?a.adds.map(x=>`<div><span class="dot" style="background:${rc(x.risk)}"></span><span><b>INS ${esc(x.code)} ${esc(x.name)}</b> · ${['no known risk','low risk','moderate risk','high risk'][x.risk]}${x.note?`<small>${esc(x.note)}</small>`:''}</span></div>`).join(''):'<p class="note">None found.</p>'}</div>
+  <h3>Where the ${a.score} comes from</h3><div class="parts">${[['Nutrition',a.nut,60],['Additives',a.ad,30],['Ingredients',a.ig,10]].map(([l,v,m])=>`<div class="nr"><span>${l}</span><span class="bar"><i style="width:${v/m*100}%;background:${col}"></i></span><span>${v} / ${m}</span></div>`).join('')}</div>
+  ${a.high&&a.score===49?'<p class="note">Capped at 49 because of a high-risk additive.</p>':''}
+  ${p.read?'<p class="tag">Read from your photo by Claude. Check the numbers under label details.</p>':''}`;
+  $$('#out [data-demo]').forEach(b=>b.onclick=()=>{render(DEMO.find(x=>x.id===b.dataset.demo));fill(cur);$('#out').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
+}
+
+function swapWhy(p,x){const d=[],n=p.n,m=x.n;
+  if(n.sugar-m.sugar>=3)d.push(r1(n.sugar-m.sugar)+' g less sugar');if(n.sat-m.sat>=2)d.push(r1(n.sat-m.sat)+' g less saturated fat');if(n.na-m.na>=100)d.push(Math.round(n.na-m.na)+' mg less sodium');
+  if(m.fibre-n.fibre>=2)d.push(r1(m.fibre-n.fibre)+' g more fibre');if(m.protein-n.protein>=3)d.push(r1(m.protein-n.protein)+' g more protein');
+  const ax=findAdds(p.ing).length-findAdds(x.ing).length;if(ax>0)d.push(ax+' fewer additive'+(ax>1?'s':''));
+  return esc((d.slice(0,3).join(', ')||'Cleaner ingredients')+' per '+(p.drink?'100 ml':'100 g')+'.')}
+
+// form
+const F=['name','kcal','sugar','sat','trans','na','fibre','protein','serv','ing','claims'];
+$('#f-cat').innerHTML=Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+function fill(p){$('#f-name').value=p.name||'';$('#f-cat').value=p.cat||'other';$('#f-drink').checked=!!p.drink;for(const k of ['kcal','sugar','sat','trans','na','fibre','protein'])$('#f-'+k).value=p.n[k]??'';$('#f-serv').value=p.serv??'';$('#f-ing').value=p.ing||'';$('#f-claims').value=p.claims||''}
+const num=id=>{const v=parseFloat(String($(id).value).replace(',','.'));return isFinite(v)?v:0};
+$('#f').addEventListener('submit',e=>{e.preventDefault();const p={name:$('#f-name').value.trim()||'My product',cat:$('#f-cat').value,drink:$('#f-drink').checked,serv:num('#f-serv')||null,ing:$('#f-ing').value,claims:$('#f-claims').value,n:{}};
+  for(const k of ['kcal','sugar','sat','trans','na','fibre','protein'])p.n[k]=num('#f-'+k);if(cur&&cur.read&&cur.name===p.name)p.read=true;render(p);save(p);status('Scored. Edit anything above and score again.')});
+$('#typeit').onclick=()=>{const d=$('#det');d.open=true;fill({name:'',cat:'biscuit',n:{},ing:'',claims:''});$('#f-name').focus()};
+
+function status(t,err,busy){const s=$('#status');s.className=err?'err':'';s.innerHTML=(busy?'<span class="spin"></span>':'')+esc(t)}
+
+// shelf + recent
+$('#shelf').innerHTML=DEMO.map(x=>{const s=analyse(x).score;return `<button data-id="${x.id}"><span class="dot" style="background:${band(s)[1]}"></span>${esc(x.name)}</button>`}).join('');
+$('#shelf').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=DEMO.find(x=>x.id===b.dataset.id);render(p);fill(p);status('')};
+let hist=[];try{hist=JSON.parse(localStorage.getItem('sach.h')||'[]')}catch(e){}
+function save(p){if(p.id&&p.id.startsWith('d'))return;hist=[p,...hist.filter(h=>h.name!==p.name)].slice(0,10);try{localStorage.setItem('sach.h',JSON.stringify(hist))}catch(e){}showRecent()}
+function showRecent(){$('#recentbox').hidden=!hist.length;$('#recent').innerHTML=hist.map((h,i)=>`<button data-i="${i}"><span class="dot" style="background:${band(analyse(h).score)[1]}"></span>${esc(h.name)}</button>`).join('')}
+$('#recent').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=hist[+b.dataset.i];render(p);fill(p)};
+showRecent();
+
+// persona
+function setP(v){persona=v;$$('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.p===v));try{localStorage.setItem('sach.p',v)}catch(e){}if(cur)render(cur)}
+$$('.chip').forEach(c=>c.onclick=()=>setP(c.dataset.p));
+
+// barcode
+async function lookup(code){
+  code=String(code).replace(/\D/g,'');if(code.length<8){status('That does not look like a barcode. It should be 8 to 14 digits.',1);return}
+  status('Looking up '+code+' in Open Food Facts…',0,1);
+  try{
+    const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,brands,nutriments,ingredients_text_en,ingredients_text,categories_tags,serving_quantity,labels',{signal:ctl.signal});clearTimeout(t);
+    const j=await r.json();if(j.status!==1||!j.product)throw new Error('nf');
+    const P=j.product,m=P.nutriments||{},tags=(P.categories_tags||[]).join(' ');
+    const drink=/beverages|drinks|juices/.test(tags)&&!/powder|malt/.test(tags);
+    const cat=/biscuit|cookie/.test(tags)?'biscuit':/malt|cocoa-and-chocolate-powders|drink-powder/.test(tags)?'malt':drink?'drink':/bar/.test(tags)?'bar':/ghee|butter|fats|oils/.test(tags)?'ghee':/noodle/.test(tags)?'noodles':/chips|crisps|snack/.test(tags)?'snack':/cereal|oat|flakes/.test(tags)?'cereal':/dairy|yogurt|curd|milk/.test(tags)?'dairy':'other';
+    const g=k=>+(m[k+'_100g']??0)||0;
+    const p={name:[P.brands,P.product_name].filter(Boolean).join(' ')||'Product '+code,cat,drink,serv:+P.serving_quantity||null,ing:P.ingredients_text_en||P.ingredients_text||'',claims:'',src:'Open Food Facts',n:{kcal:g('energy-kcal')||g('energy')/4.184,sugar:g('sugars'),sat:g('saturated-fat'),trans:g('trans-fat'),na:g('sodium')*1000,fibre:g('fiber'),protein:g('proteins')}};
+    render(p);fill(p);save(p);status('Found it. Add the front-of-pack claims under label details to check them.');
+  }catch(e){
+    status('Not found here yet. India\'s packs are thinly covered in open databases, so snap the back of the pack: that reads it and adds it.',1);
+  }
+}
+$('#barform').addEventListener('submit',e=>{e.preventDefault();lookup($('#code').value)});
+let zx=null;
+function loadZX(){return zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=()=>ok(window.ZXing);s.onerror=no;document.head.appendChild(s)}))}
+$('#barimg').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;status('Reading the barcode…',0,1);
+  let code=null;
+  try{if('BarcodeDetector' in window){const bmp=await createImageBitmap(f);const r=await new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']}).detect(bmp);code=r[0]?.rawValue}}catch(err){}
+  if(!code){try{const Z=await loadZX();const url=URL.createObjectURL(f);const res=await new Z.BrowserMultiFormatReader().decodeFromImageUrl(url);URL.revokeObjectURL(url);code=res.getText()}catch(err){}}
+  if(!code){status('Could not read a barcode in that photo. Try closer, flat and in good light, or type the number.',1);return}
+  $('#code').value=code;lookup(code);
+});
+
+// label photo via Claude
+let sample=null;
+(async()=>{try{sample=await window.claude?.use?.('sample')}catch(e){sample=null}})();
+async function shrink(f){try{const b=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(b.width,b.height));const c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',0.85))}catch(e){return f}}
+const PROMPT=`You read Indian packaged-food labels from photos (back of pack, and maybe front). Reply with ONLY one JSON object, no prose, no code fence:
+{"name":"brand and product name, or null","category":"one of biscuit, malt, drink, bar, ghee, noodles, snack, cereal, dairy, other","drink":true or false (true only if sold as a liquid measured per 100 ml),"per100":{"kcal":number,"sugar":grams total sugars,"sat":grams saturated fat,"trans":grams trans fat,"sodiumMg":milligrams sodium,"fibre":grams dietary fibre,"protein":grams},"servingG":number or null,"ingredients":"the ingredient list copied exactly as printed, in English, keeping INS numbers and percentages","claims":"front-of-pack claims such as multigrain, healthy, high protein, no added sugar, comma separated, or empty","unreadable":"what you could not read, or empty"}
+Rules: take numbers from the per 100 g or per 100 ml column. If only per serving is printed, convert using the serving size. If salt is given instead of sodium, sodiumMg = salt grams x 400. Use null for any value not visible: never guess. Translate Hindi or other Indian languages to English.`;
+$('#snap').addEventListener('change',async e=>{
+  const files=[...e.target.files].slice(0,3);e.target.value='';if(!files.length)return;
+  if(!sample){status('Reading photos needs the published Sach page with Claude switched on. You can type the label in instead.',1);$('#det').open=true;return}
+  status('Reading the label… this takes a few seconds.',0,1);
+  try{
+    const lim=await sample.limits?.().catch(()=>null);if(lim&&!lim.images)throw {code:'no_images'};
+    const imgs=await Promise.all(files.map(shrink));
+    const r=await sample(PROMPT,{images:imgs,modelTier:'default'});
+    const t=String(r.text||'').replace(/^```(json)?|```$/gm,'');const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+    const q=j.per100||{},v=x=>(x==null||isNaN(+x))?0:+x;
+    const p={name:j.name||'Scanned product',cat:CATS[j.category]?j.category:'other',drink:!!j.drink,serv:j.servingG?+j.servingG:null,ing:j.ingredients||'',claims:j.claims||'',read:true,src:'your photo',
+      n:{kcal:v(q.kcal),sugar:v(q.sugar),sat:v(q.sat),trans:v(q.trans),na:v(q.sodiumMg),fibre:v(q.fibre),protein:v(q.protein)}};
+    render(p);fill(p);save(p);$('#det').open=true;
+    const miss=Object.entries(q).filter(([k,x])=>x==null).map(([k])=>k);
+    status(j.unreadable||miss.length?'Read it. Could not see: '+(j.unreadable||miss.join(', '))+'. Fill those in below for a fairer score.':'Read it. Check the numbers below match the pack.');
+  }catch(err){
+    status(err&&err.code==='not_granted'?'Claude was not allowed to read photos on this page. Type the label in instead.':err&&err.code==='rate_limited'?'Too many photos at once. Wait a minute and try again.':'Could not read that photo. Try the back of pack, flat and well lit, or type it in.',1);
+  }
+});
+
+// start mid-use
+setP(persona);
+render(DEMO[0]);fill(DEMO[0]);
+}
+</script>
+</body></html>

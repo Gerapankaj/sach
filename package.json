@@ -1,0 +1,21 @@
+{
+  "name": "sach",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Food label scanner for Indian packaged food: score out of 100, red warning labels, claim checks and healthier swaps.",
+  "workspaces": ["shared", "server", "web"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm:dev -w server\" \"npm:dev -w web\"",
+    "build": "npm run build -w web",
+    "start": "npm run build && npm run start -w server",
+    "seed": "npm run seed -w server",
+    "test": "vitest run",
+    "typecheck": "tsc -p shared && tsc -p server && tsc -p web"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.5",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
